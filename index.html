@@ -123,6 +123,8 @@
         .pl .card-value { color: #10b981; }
         .pl.negative .card-value { color: var(--danger); }
         .card-sub { font-size: 12px; color: var(--text-muted); margin-top: 6px; font-family: 'JetBrains Mono', monospace; }
+        .pl .card-sub { font-size: 18px; font-weight: 700; color: #10b981; margin-top: 4px; }
+        .pl.negative .card-sub { color: var(--danger); }
 
         /* --- GOAL BOX --- */
         .goal-box { 
@@ -332,7 +334,7 @@
             <div class="card btc"><div class="card-title"><i class="fa-solid fa-chart-line"></i> Harga Live</div><div class="card-value mono" id="livePriceBtc">0</div></div>
             <div class="card usdt"><div class="card-title"><i class="fa-solid fa-vault"></i> Nilai Saat Ini</div><div class="card-value mono" id="currentValueBtc">0</div></div>
             <div class="card pl" id="cardPlBtc"><div class="card-title"><i class="fa-solid fa-arrow-trend-up"></i> Profit / Loss</div><div class="card-value mono" id="profitLossBtc">0</div><div class="card-sub mono" id="profitLossPctBtc">0%</div></div>
-            <div class="card pl" id="cardPlBtcIdr"><div class="card-title"><i class="fa-solid fa-money-bill-trend-up"></i> Profit / Loss (IDR)</div><div class="card-value mono" id="profitLossBtcIdr">Rp 0</div></div>
+            <div class="card pl" id="cardPlBtcIdr"><div class="card-title"><i class="fa-solid fa-money-bill-trend-up"></i> Profit / Loss (IDR)</div><div class="card-value mono" id="profitLossBtcIdr">Rp 0</div><div class="card-sub mono" id="profitLossPctBtcIdr">0%</div></div>
         </div>
 
         <div class="goal-box">
@@ -729,7 +731,7 @@
         document.getElementById('livePriceUsdt').innerText = 'Rp ' + livePrice.usdtIdr.toLocaleString('id-ID');
         document.getElementById('currentValueUsdt').innerText = 'Rp ' + currentValueUsdt.toLocaleString('id-ID', {maximumFractionDigits: 0});
         document.getElementById('profitLossUsdt').innerText = (profitLossUsdt >= 0 ? '+Rp ' : '-Rp ') + Math.abs(profitLossUsdt).toLocaleString('id-ID', {maximumFractionDigits: 0});
-        document.getElementById('profitLossPctUsdt').innerText = (plPctUsdt >= 0 ? '+' : '') + plPctUsdt.toFixed(2) + '%';
+        document.getElementById('profitLossPctUsdt').innerText = (plPctUsdt >= 0 ? '+' : '-') + Math.abs(plPctUsdt).toFixed(2).replace('.', ',') + '%';
         document.getElementById('cardPlUsdt').className = profitLossUsdt < 0 ? 'card pl negative' : 'card pl';
         
         const pctUsdt = goals.usdt > 0 ? Math.min((totalUsdt / goals.usdt) * 100, 100) : 0;
@@ -755,10 +757,11 @@
         document.getElementById('currentValueBtc').innerText = currentValueBtc.toLocaleString('id-ID', {minimumFractionDigits: 4, maximumFractionDigits: 4});
         
         document.getElementById('profitLossBtc').innerText = (profitLossBtc >= 0 ? '+' : '-') + Math.abs(profitLossBtc).toLocaleString('id-ID', {minimumFractionDigits: 4, maximumFractionDigits: 4});
-        document.getElementById('profitLossPctBtc').innerText = (plPctBtc >= 0 ? '+' : '') + plPctBtc.toFixed(2) + '%';
+        document.getElementById('profitLossPctBtc').innerText = (plPctBtc >= 0 ? '+' : '-') + Math.abs(plPctBtc).toFixed(2).replace('.', ',') + '%';
         document.getElementById('cardPlBtc').className = profitLossBtc < 0 ? 'card pl negative' : 'card pl';
 
         document.getElementById('profitLossBtcIdr').innerText = (profitLossBtcIdr >= 0 ? '+Rp ' : '-Rp ') + Math.abs(profitLossBtcIdr).toLocaleString('id-ID', {maximumFractionDigits: 0});
+        document.getElementById('profitLossPctBtcIdr').innerText = (plPctBtc >= 0 ? '+' : '-') + Math.abs(plPctBtc).toFixed(2).replace('.', ',') + '%';
         document.getElementById('cardPlBtcIdr').className = profitLossBtcIdr < 0 ? 'card pl negative' : 'card pl';
 
         const pctBtc = goals.btc > 0 ? Math.min((totalBtc / goals.btc) * 100, 100) : 0;
@@ -780,7 +783,7 @@
         document.getElementById('livePriceGold').innerText = 'Rp ' + livePrice.goldIdr.toLocaleString('id-ID', {maximumFractionDigits: 0});
         document.getElementById('currentValueGold').innerText = 'Rp ' + currentValueGold.toLocaleString('id-ID', {maximumFractionDigits: 0});
         document.getElementById('profitLossGold').innerText = (profitLossGold >= 0 ? '+Rp ' : '-Rp ') + Math.abs(profitLossGold).toLocaleString('id-ID', {maximumFractionDigits: 0});
-        document.getElementById('profitLossPctGold').innerText = (plPctGold >= 0 ? '+' : '') + plPctGold.toFixed(2) + '%';
+        document.getElementById('profitLossPctGold').innerText = (plPctGold >= 0 ? '+' : '-') + Math.abs(plPctGold).toFixed(2).replace('.', ',') + '%';
         document.getElementById('cardPlGold').className = profitLossGold < 0 ? 'card pl negative' : 'card pl';
 
         const pctGold = goals.gold > 0 ? Math.min((totalGram / goals.gold) * 100, 100) : 0;
