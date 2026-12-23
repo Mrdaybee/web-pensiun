@@ -197,14 +197,17 @@
 
         /* --- MODAL & TOAST --- */
         .hidden { display: none !important; }
+        body.modal-open { overflow: hidden; }
         .modal-overlay { 
-            position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            position: fixed; inset: 0; width: 100%; height: 100dvh; 
             background: rgba(10,10,15,0.8); backdrop-filter: blur(8px); 
-            display: flex; align-items: center; justify-content: center; z-index: 2000; 
+            display: flex; align-items: flex-start; justify-content: center; z-index: 2000; 
+            padding: 16px; overflow-y: auto; overscroll-behavior: contain;
         }
         .modal-content { 
-            background: var(--card-bg); width: 90%; max-width: 480px; border-radius: 16px; 
+            background: var(--card-bg); width: 100%; max-width: 480px; border-radius: 16px; 
             border: 1px solid var(--border); padding: 28px; box-shadow: 0 25px 50px rgba(0,0,0,0.5);
+            margin: auto; max-height: calc(100dvh - 32px); overflow-y: auto; overscroll-behavior: contain;
         }
         .modal-content h2 { font-size: 20px; margin-bottom: 24px; color: var(--text); display: flex; align-items: center; gap: 10px; }
         .form-group { margin-bottom: 18px; }
@@ -215,7 +218,9 @@
             transition: all 0.2s;
         }
         .form-group input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(6,182,212,0.15); }
-        .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 28px; }
+        .modal-actions { display: flex; justify-content: flex-end; gap: 12px; margin-top: 28px; position: sticky; bottom: -28px; background: var(--card-bg); padding: 16px 0 4px; }
+        .btn-icon { position: relative; z-index: 1; }
+        .btn-icon i, .btn-icon svg { pointer-events: none; }
 
         #toast { 
             position: fixed; bottom: 30px; right: 30px; 
@@ -238,6 +243,11 @@
         }
         @media (max-width: 480px) {
             .dashboard { grid-template-columns: 1fr; }
+            .modal-overlay { padding: 10px; }
+            .modal-content { padding: 20px; max-height: calc(100dvh - 20px); border-radius: 14px; }
+            .modal-actions { bottom: -20px; }
+            .modal-actions .btn { flex: 1; justify-content: center; }
+            .form-group { margin-bottom: 14px; }
         }
     </style>
 </head>
@@ -478,6 +488,18 @@
     </div>
 </div>
 
+<!-- MODAL KONFIRMASI HAPUS -->
+<div id="deleteModal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <h2><i class="fa-solid fa-trash" style="color: var(--danger);"></i> Hapus Data</h2>
+        <p id="deleteMessage" style="color: var(--text-muted); font-size: 14px;">Hapus transaksi ini?</p>
+        <div class="modal-actions">
+            <button type="button" onclick="closeDeleteModal()" class="btn btn-ghost">Batal</button>
+            <button type="button" id="btnConfirmDelete" onclick="confirmDelete()" class="btn btn-danger">Hapus</button>
+        </div>
+    </div>
+</div>
+
 <div id="toast"><i class="fa-solid fa-check-circle"></i> <span>Berhasil!</span></div>
 
 <script>
@@ -490,6 +512,7 @@
     let livePrice = { usdtIdr: 0, btcUsdt: 0, goldIdr: 0 };
     let goals = { usdt: 0, btc: 0, gold: 0 };
     let isLoggedIn = false;
+    let pendingDelete = null;
 
     if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js').catch(err => console.log('SW error', err)); }
 
@@ -515,8 +538,8 @@
     }
 
     // --- AUTH LOGIC ---
-    function openLoginModal() { document.getElementById('loginModal').classList.remove('hidden'); }
-    function closeLoginModal() { document.getElementById('loginModal').classList.add('hidden'); }
+    function openLoginModal() { document.getElementById('loginModal').classList.remove('hidden'); document.body.classList.add('modal-open'); }
+    function closeLoginModal() { document.getElementById('loginModal').classList.add('hidden'); document.body.classList.remove('modal-open'); }
 
     async function handleLogin() {
         let username = document.getElementById('loginUser').value.trim();
@@ -639,8 +662,8 @@
                 <td class="text-right val-idr">Rp ${Number(tx.idr).toLocaleString('id-ID')}</td>
                 <td class="text-right val-usdt">${Number(tx.usdt).toLocaleString('id-ID', {minimumFractionDigits: 4})}</td>
                 ${isLoggedIn ? `<td class="auth-only"><div class="action-btns">
-                    <button class="btn-icon btn-edit" onclick="openModal('usdt', 'edit', ${JSON.stringify(tx).replace(/"/g, '&quot;')})"><i class="fa-solid fa-pen"></i></button>
-                    <button class="btn-icon btn-delete" onclick="deleteTx(${tx.id}, 'transactions')"><i class="fa-solid fa-xmark"></i></button>
+                    <button type="button" class="btn-icon btn-edit" data-action="edit" data-type="usdt" data-id="${tx.id}" title="Edit" aria-label="Edit transaksi"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="btn-icon btn-delete" data-action="delete" data-table="transactions" data-id="${tx.id}" title="Hapus" aria-label="Hapus transaksi"><i class="fa-solid fa-xmark"></i></button>
                 </div></td>` : ''}
             </tr>`;
         });
@@ -660,8 +683,8 @@
                 <td class="text-right val-usdt">${Number(tx.usdt_spent).toLocaleString('id-ID', {minimumFractionDigits: 4})}</td>
                 <td class="text-right val-btc">${Number(tx.btc).toLocaleString('id-ID', {minimumFractionDigits: 8})}</td>
                 ${isLoggedIn ? `<td class="auth-only"><div class="action-btns">
-                    <button class="btn-icon btn-edit" onclick="openModal('btc', 'edit', ${JSON.stringify(tx).replace(/"/g, '&quot;')})"><i class="fa-solid fa-pen"></i></button>
-                    <button class="btn-icon btn-delete" onclick="deleteTx(${tx.id}, 'transactions_btc')"><i class="fa-solid fa-xmark"></i></button>
+                    <button type="button" class="btn-icon btn-edit" data-action="edit" data-type="btc" data-id="${tx.id}" title="Edit" aria-label="Edit transaksi"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="btn-icon btn-delete" data-action="delete" data-table="transactions_btc" data-id="${tx.id}" title="Hapus" aria-label="Hapus transaksi"><i class="fa-solid fa-xmark"></i></button>
                 </div></td>` : ''}
             </tr>`;
         });
@@ -682,8 +705,8 @@
                 <td class="text-right">Rp ${Number(tx.fee || 0).toLocaleString('id-ID')}</td>
                 <td class="text-right val-gold">${Number(tx.gram || 0).toLocaleString('id-ID', {minimumFractionDigits: 6})}</td>
                 ${isLoggedIn ? `<td class="auth-only"><div class="action-btns">
-                    <button class="btn-icon btn-edit" onclick="openModal('gold', 'edit', ${JSON.stringify(tx).replace(/"/g, '&quot;')})"><i class="fa-solid fa-pen"></i></button>
-                    <button class="btn-icon btn-delete" onclick="deleteTx(${tx.id}, 'transactions_gold')"><i class="fa-solid fa-xmark"></i></button>
+                    <button type="button" class="btn-icon btn-edit" data-action="edit" data-type="gold" data-id="${tx.id}" title="Edit" aria-label="Edit transaksi"><i class="fa-solid fa-pen"></i></button>
+                    <button type="button" class="btn-icon btn-delete" data-action="delete" data-table="transactions_gold" data-id="${tx.id}" title="Hapus" aria-label="Hapus transaksi"><i class="fa-solid fa-xmark"></i></button>
                 </div></td>` : ''}
             </tr>`;
         });
@@ -825,10 +848,10 @@
                 <div class="form-group"><label>Biaya Pembelian (Rp)</label><input type="number" id="mFee" value="${data ? (data.fee || 0) : 0}"></div>
                 <div class="form-group"><label>Gram Didapat</label><input type="number" step="0.000001" id="mGram" value="${data ? (data.gram || 0) : 0}"></div>`;
         }
-        formContainer.innerHTML = html; document.getElementById('confirmModal').classList.remove('hidden');
+        formContainer.innerHTML = html; document.getElementById('confirmModal').classList.remove('hidden'); document.body.classList.add('modal-open'); document.querySelector('#confirmModal .modal-content').scrollTop = 0;
     }
     
-    function closeModal() { document.getElementById('confirmModal').classList.add('hidden'); currentAction = { mode: '', type: '', data: null }; }
+    function closeModal() { document.getElementById('confirmModal').classList.add('hidden'); document.body.classList.remove('modal-open'); currentAction = { mode: '', type: '', data: null }; }
     function calculateGram() { const p=parseFloat(document.getElementById('mPriceGram').value)||0, n=parseFloat(document.getElementById('mIdr').value)||0; if(p>0 && n>0) document.getElementById('mGram').value = parseFloat((n/p).toFixed(6)); }
     function calculateUsdt() { const p=parseFloat(document.getElementById('mPrice').value)||0, b=parseFloat(document.getElementById('mBtc').value)||0, r=p*b; document.getElementById('mUsdt').value = r>0?parseFloat(r.toFixed(4)):0; }
     
@@ -852,8 +875,59 @@
         } catch (error) { showToast("Error DB: " + error.message, true); }
     }
 
-    async function deleteTx(id, table) { if(!isLoggedIn) return; if(confirm("Hapus transaksi ini?")) { await supabaseClient.from(table).delete().eq('id', id); showToast("Dihapus"); fetchData(); } }
-    async function clearAllData(table) { if(!isLoggedIn) return; if(confirm("Hapus SEMUA data di tabel ini?")) { await supabaseClient.from(table).delete().gt('id', 0); showToast("Dibersihkan"); fetchData(); } }
+    function deleteTx(id, table) {
+        if (!isLoggedIn) return showToast("Silakan login dulu untuk menghapus data.", true);
+        pendingDelete = { id, table, all: false };
+        document.getElementById('deleteMessage').innerText = "Hapus transaksi ini? Data yang sudah dihapus tidak bisa dikembalikan.";
+        document.getElementById('deleteModal').classList.remove('hidden');
+        document.body.classList.add('modal-open');
+    }
+    function clearAllData(table) {
+        if (!isLoggedIn) return showToast("Silakan login dulu untuk menghapus data.", true);
+        pendingDelete = { id: null, table, all: true };
+        document.getElementById('deleteMessage').innerText = "Hapus SEMUA data di tabel ini? Data yang sudah dihapus tidak bisa dikembalikan.";
+        document.getElementById('deleteModal').classList.remove('hidden');
+        document.body.classList.add('modal-open');
+    }
+    function closeDeleteModal() {
+        document.getElementById('deleteModal').classList.add('hidden');
+        document.body.classList.remove('modal-open');
+        pendingDelete = null;
+    }
+    async function confirmDelete() {
+        if (!pendingDelete) return closeDeleteModal();
+        const btn = document.getElementById('btnConfirmDelete');
+        btn.disabled = true; btn.innerText = "Menghapus...";
+        try {
+            let query = supabaseClient.from(pendingDelete.table).delete();
+            query = pendingDelete.all ? query.gt('id', 0) : query.eq('id', pendingDelete.id);
+            const { data, error } = await query.select('id');
+            if (error) throw error;
+            if (!data || data.length === 0) throw new Error("Tidak ada baris yang terhapus. Izin hapus di database mungkin menolak, cek policy tabel ini di Supabase.");
+            const wasAll = pendingDelete.all;
+            closeDeleteModal();
+            showToast(wasAll ? "Dibersihkan" : "Dihapus");
+            fetchData();
+        } catch (error) {
+            showToast("Gagal hapus: " + error.message, true);
+        } finally {
+            btn.disabled = false; btn.innerText = "Hapus";
+        }
+    }
+
+    // Klik edit dan hapus di riwayat: satu listener delegasi, tidak tergantung onclick inline.
+    document.addEventListener('click', function(e) {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const id = Number(btn.dataset.id);
+        if (btn.dataset.action === 'delete') { deleteTx(id, btn.dataset.table); return; }
+        if (btn.dataset.action === 'edit') {
+            const source = btn.dataset.type === 'usdt' ? dataUsdt : (btn.dataset.type === 'btc' ? dataBtc : dataGold);
+            const tx = source.find(row => Number(row.id) === id);
+            if (tx) openModal(btn.dataset.type, 'edit', tx);
+            else showToast("Data transaksi tidak ditemukan, coba Refresh.", true);
+        }
+    });
     function showToast(m, isErr=false) { const t=document.getElementById('toast'); t.className=isErr?'show error':'show'; t.querySelector('span').innerText=m; setTimeout(()=>t.className='',3000); }
 
     // --- UPLOAD & OCR ---
